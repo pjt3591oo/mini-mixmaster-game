@@ -112,6 +112,22 @@ export function removeCore(state, uid) {
   state.party = state.party.filter((id) => id !== uid);
 }
 
+/** 여러 코어를 한꺼번에 놓아줍니다. 출전 중인 동료는 골랐더라도 남깁니다. */
+export function releaseCores(state, uids) {
+  const chosen = new Set(uids), gone = state.cores.filter((c) => chosen.has(c.uid) && !state.party.includes(c.uid));
+  const gold = gone.reduce((sum, c) => sum + releaseValue(c), 0);
+  state.cores = state.cores.filter((c) => !gone.includes(c));
+  state.hero.gold += gold;
+  return { count: gone.length, gold };
+}
+
+/** 겹치는 코어: 종마다 레벨이 가장 높은 하나와 출전 중인 동료, 돌연변이는 빼고 고릅니다. */
+export function spareCores(state) {
+  const best = {}, rank = (c) => c.level + (c.hp > 0 ? 0.5 : 0) + (state.party.includes(c.uid) ? 0.2 : 0);
+  for (const c of state.cores) if (!best[c.species] || rank(c) > rank(best[c.species])) best[c.species] = c;
+  return state.cores.filter((c) => c !== best[c.species] && !state.party.includes(c.uid) && !SPECIES[c.species].mutant).map((c) => c.uid);
+}
+
 /** 통솔: 기본 레벨이 주인공 레벨+5 이하인 몬스터만 출전할 수 있습니다. */
 export const leadLevel = (state) => state.hero.level + 5;
 export const canLead = (state, core) => SPECIES[core.species].base <= leadLevel(state);

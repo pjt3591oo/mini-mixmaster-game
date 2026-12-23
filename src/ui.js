@@ -30,6 +30,7 @@ export class UI {
     this.sel = null;
     this.mix = { main: null, sub: null, busy: false, result: null };
     this.confirm = null;
+    this.picks = null; // 가방에서 여러 개 고르는 중이면 고른 코어 번호의 Set
     this.map = { tab: 'zone', sel: null };
     this.cover = { right: 0, bottom: 0 };
     this.pressing = false; // 창의 버튼을 누르고 있는 중
@@ -118,6 +119,7 @@ export class UI {
     if (this.mix.busy) return;
     this.open = name;
     this.confirm = null;
+    this.picks = null;
     if (name === 'mixer') this.mix = { main: null, sub: null, busy: false, result: null };
     $('overlay').hidden = false;
     this.pressing = false;
@@ -209,12 +211,13 @@ export class UI {
   bagPanel() {
     const s = this.g.state, list = this.sorted();
     if (!list.length) return ['가방', '<p>아직 코어가 없어요. 새싹초원에서 몬스터를 쓰러뜨리면 코어가 떨어집니다.</p>', true];
+    if (this.picks) return this.pickPanel(list);
     const c = R.getCore(s, this.sel) ?? list[0], sp = SPECIES[c.species], st = R.coreStats(c), f = FAMILIES[sp.family];
     this.sel = c.uid;
     const weakTo = FAMILY_ORDER.find((x) => strongAgainst(x) === sp.family);
     const inParty = s.party.includes(c.uid);
     const why = c.hp <= 0 ? '봉인됨: 마을의 보글에게 회복' : !inParty && !R.canLead(s, c) ? `주인공 Lv${sp.base - 5}부터 출전` : '';
-    return [`가방 ${s.cores.length}/${BAG_MAX}`, `<div class="split"><div><p class="note" style="margin-bottom:8px">출전 ${s.party.length}/${PARTY_MAX}. 동료와 경험치를 똑같이 나눕니다.</p><div class="grid">${list.map((x) => this.coreCard(x, 'pick', x === c)).join('')}</div></div>
+    return [`가방 ${s.cores.length}/${BAG_MAX}`, `<div class="split"><div><p class="note" style="margin-bottom:8px">출전 ${s.party.length}/${PARTY_MAX}. 동료와 경험치를 똑같이 나눕니다.</p><button class="btn" data-act="picks" style="margin-bottom:10px">여러 개 놓아주기</button><div class="grid">${list.map((x) => this.coreCard(x, 'pick', x === c)).join('')}</div></div>
       <div class="detail"><img class="big" src="${portrait(sp.id)}" alt=""><h3>${PREFIXES[c.prefix].name} ${sp.name}</h3>
       <p class="center">${fam(sp.family)} ${sp.tier}단계, Lv${c.level}/${R.maxLevel(c)}</p>
       ${bar('ally', c.hp, st.maxHp, `${Math.max(0, Math.ceil(c.hp))} / ${st.maxHp}`)}${bar('exp', c.exp, R.expToNext(c.level))}
@@ -222,6 +225,20 @@ export class UI {
       <p class="note">${f.skill}: ${f.skillDesc}<br>${FAMILIES[strongAgainst(sp.family)].name}에 강하고 ${FAMILIES[weakTo].name}에 약해요.</p>
       <div class="actions"><button class="btn accent" data-act="party" data-v="${c.uid}" ${why ? 'disabled' : ''}>${why || (inParty ? '쉬게 하기' : '출전시키기')}</button>
       <button class="btn danger" data-act="release" data-v="${c.uid}">${this.confirm === c.uid ? '정말 놓아줄까요? 되돌릴 수 없어요' : `놓아주기 (+${R.releaseValue(c)}G)`}</button></div></div></div>`];
+  }
+
+  /** 가방에서 여러 개를 골라 한꺼번에 놓아주는 화면 */
+  pickPanel(list) {
+    const s = this.g.state, chosen = list.filter((c) => this.picks.has(c.uid));
+    const gold = chosen.reduce((sum, c) => sum + R.releaseValue(c), 0), rare = chosen.filter((c) => SPECIES[c.species].mutant).length;
+    const sure = this.confirm === 'many';
+    const text = !chosen.length ? '놓아줄 코어를 눌러 고르세요.' : `<b>${chosen.length}개</b> 골랐어요. +${gold.toLocaleString()}G${rare ? `<br><b class="warn">돌연변이 ${rare}개가 들어 있어요.</b>` : ''}`;
+    return [`가방 ${s.cores.length}/${BAG_MAX}`, `<div class="pickbar"><p>${text}</p><div>
+        <button class="btn" data-act="spare">겹치는 코어 고르기</button>
+        <button class="btn" data-act="picks">취소</button>
+        <button class="btn danger" data-act="releasemany" ${chosen.length ? '' : 'disabled'}>${sure ? `정말 ${chosen.length}개를 놓아줄까요? 되돌릴 수 없어요` : '놓아주기'}</button></div></div>
+      <p class="note" style="margin-bottom:8px">출전 중인 동료는 고를 수 없어요. '겹치는 코어 고르기'는 종마다 레벨이 가장 높은 하나와 돌연변이를 남깁니다.</p>
+      <div class="grid">${list.map((c) => this.coreCard(c, 'picktoggle', this.picks.has(c.uid), s.party.includes(c.uid))).join('')}</div>`];
   }
 
   mixerPanel() {
@@ -372,7 +389,7 @@ export class UI {
   act(name, v) {
     const { state: s, world: w } = this.g, h = s.hero, m = this.mix;
     if (m.busy && name !== 'skill' && name !== 'mode') return; // 솥이 끓는 동안에는 창만 잠급니다.
-    if (name !== 'release' && name !== 'reset') this.confirm = null;
+    if (name !== 'release' && name !== 'releasemany' && name !== 'reset') this.confirm = null;
     switch (name) {
       case 'close': return this.close();
       case 'map':
@@ -400,6 +417,21 @@ export class UI {
         this.confirm = null;
         w.syncParty();
         break;
+      case 'picks': this.picks = this.picks ? null : new Set(); break;
+      case 'picktoggle': if (!this.picks.delete(+v)) this.picks.add(+v); break;
+      case 'spare':
+        this.picks = new Set(R.spareCores(s));
+        if (!this.picks.size) this.toast('겹치는 코어가 없어요.');
+        break;
+      case 'releasemany': {
+        if (this.confirm !== 'many') { this.confirm = 'many'; break; }
+        const r = R.releaseCores(s, this.picks);
+        this.confirm = this.picks = null;
+        w.syncParty();
+        this.g.save();
+        this.toast(`코어 ${r.count}개를 놓아주고 ${r.gold.toLocaleString()}G를 받았어요.`);
+        break;
+      }
       case 'mixpick': {
         const uid = +v;
         if (m.main === uid) m.main = null;

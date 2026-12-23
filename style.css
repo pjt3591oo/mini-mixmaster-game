@@ -94,6 +94,8 @@ button.core:hover:not(:disabled) { border-color: var(--accent); }
 .slot { min-height: 128px; border: 2.5px dashed #bfa97e; border-radius: 14px; background: #fff; padding: 6px; display: grid; place-content: center; justify-items: center; font-size: 13px; width: 100%; }
 .slot img { width: 84px; height: 84px; }
 .slot.full { border-style: solid; border-color: var(--accent); }
+.pickbar { position: sticky; top: -16px; z-index: 2; margin: -16px -20px 12px; padding: 12px 20px; background: var(--paper2); border-bottom: 2px solid var(--line); }
+.pickbar p { min-height: 24px; margin-bottom: 8px; } .pickbar .warn { color: var(--bad); } .pickbar > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .mixbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; min-height: 48px; }
 .mixbar strong { font-size: 22px; } .mixbar .btn { white-space: nowrap; }
 .brew.boil .slot { animation: boil .16s infinite alternate; }
@@ -145,7 +147,7 @@ h1 { font-size: 50px; line-height: 1.15; font-weight: 900; color: var(--accent);
 @container (max-width: 540px) {
   .split { grid-template-columns: 1fr; } .split .detail { order: -1; }
   .detail img.big { width: 92px; height: 92px; }
-  .body { padding: 12px; } .brew { gap: 4px; } .slot { min-height: 104px; font-size: 11.5px; } .slot img { width: 58px; height: 58px; }
+  .body { padding: 12px; } .pickbar { top: -12px; margin: -12px -12px 10px; padding: 10px 12px; } .pickbar .btn { padding: 7px 11px; } .brew { gap: 4px; } .slot { min-height: 104px; font-size: 11.5px; } .slot img { width: 58px; height: 58px; }
   .dex { grid-template-columns: 1fr 1fr; }
   .world { height: 300px; } .node { font-size: 10.5px; translate: -50% -14px; } .node i { width: 27px; height: 27px; font-size: 13px; } .node small { font-size: 9.5px; }
 }

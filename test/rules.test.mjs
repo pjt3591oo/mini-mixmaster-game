@@ -265,3 +265,18 @@ test('저장 데이터의 어떤 값이 깨져도 읽을 수 있고 나머지 �
     assert.ok(back.cores.every((c) => c.uid < back.nextUid), where);
   }
 });
+
+test('여러 코어를 한꺼번에 놓아줄 때 출전 동료는 남고, 겹치는 코어만 골라 준다', () => {
+  const s = R.newState(), add = (id, level, hp = 1) => Object.assign(R.makeCore(s, id), { level, hp });
+  const low = add('beast1', 2), high = add('beast1', 9, 0), mate = add('beast1', 5), same = add('beast1', 9), owl = add('owl', 12);
+  const mutants = [add('mu_maple', 12), add('mu_maple', 12)];
+  s.party = [mate.uid];
+  assert.deepEqual(R.spareCores(s).sort((a, b) => a - b), [low.uid, high.uid]); // 레벨이 같으면 봉인된 쪽을 놓아줍니다.
+  const gold = s.hero.gold, worth = R.releaseValue(low) + R.releaseValue(high);
+  const r = R.releaseCores(s, [low.uid, high.uid, mate.uid, 99999]);
+  assert.deepEqual(r, { count: 2, gold: worth });
+  assert.equal(s.hero.gold, gold + worth);
+  assert.deepEqual(s.cores, [mate, same, owl, ...mutants]);
+  assert.deepEqual(s.party, [mate.uid]);
+  assert.deepEqual(R.spareCores(s), []);
+});
