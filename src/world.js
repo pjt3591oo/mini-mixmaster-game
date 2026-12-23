@@ -184,8 +184,20 @@ export class World {
     const mob = near(this.mobs, 16);
     if (mob) return Object.assign(h, { target: mob, dest: null, goal: null });
     const npc = near(this.npcs, 26);
-    if (npc) return Object.assign(h, { target: null, goal: npc, dest: { x: npc.x, y: npc.y + 58 } });
+    if (npc) return this.visit(npc);
     this.walkTo(x, y);
+  }
+
+  visit(npc) { Object.assign(this.hero, { target: null, goal: npc, dest: { x: npc.x, y: npc.y + 58 } }); }
+
+  /** 지도에서 고른 곳으로 갑니다. 지도는 작으므로 문이나 마을 사람 근처를 누르면 그쪽으로 맞춰 줍니다. */
+  travel(x, y) {
+    if (this.hero.down) return;
+    const near = (list) => list.find((o) => Math.hypot(o.x - x, o.y - y) < 80);
+    const gate = near(this.portals), npc = near(this.npcs);
+    if (gate) this.walkTo(gate.x, gate.y);
+    else if (npc) this.visit(npc);
+    else this.walkTo(x, y);
   }
 
   walkTo(x, y) {

@@ -55,6 +55,9 @@ export function drawZoneMap(canvas, world, view, { scale = 1, labels = false, gu
   for (const a of world.allies) dot(a, 3.8, MAP_COLORS.ally);
   const hero = world.hero;
   if (hero.dest) { c.setLineDash([4 * scale, 4 * scale]); c.strokeStyle = '#fff'; c.lineWidth = 1.8 * scale; c.beginPath(); c.moveTo(hero.x * k, hero.y * k); c.lineTo(hero.dest.x * k, hero.dest.y * k); c.stroke(); c.setLineDash([]); }
-  dot(hero, 5.5, '#fff', INK);
-  dot(hero, 3, '#e9604f', null);
+  const beat = (world.time * 1.2) % 1; // 내 위치는 물결로 퍼져 바로 찾을 수 있게
+  c.globalAlpha = 1 - beat; c.strokeStyle = '#fff'; c.lineWidth = 2.4 * scale;
+  c.beginPath(); c.arc(hero.x * k, hero.y * k, (7 + beat * 10) * scale, 0, 7); c.stroke(); c.globalAlpha = 1;
+  dot(hero, 7, '#fff', INK);
+  dot(hero, 4.2, '#e9604f', null);
 }

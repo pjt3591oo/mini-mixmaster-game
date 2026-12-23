@@ -37,8 +37,8 @@ export class UI {
       const b = e.target.closest('[data-act]');
       if (b && !b.disabled) { play('click'); this.act(b.dataset.act, b.dataset.v); }
       else if (e.target.id === 'zone-map') { // 지도를 누른 곳으로 걸어갑니다.
-        const r = e.target.getBoundingClientRect(), { world: w } = this.g;
-        w.walkTo(((e.clientX - r.left) / r.width) * w.zone.w, ((e.clientY - r.top) / r.height) * w.zone.h);
+        const { world: w } = this.g;
+        w.travel((e.offsetX / e.target.clientWidth) * w.zone.w, (e.offsetY / e.target.clientHeight) * w.zone.h);
       }
     });
     $('panel').addEventListener('pointerdown', () => { this.pressing = true; });
@@ -162,6 +162,7 @@ export class UI {
     next.setAttribute('aria-label', title);
     next.innerHTML = html;
     morph($('panel'), next);
+    this.paint(); // 지도 크기가 바뀌면 캔버스가 비워지므로 바로 다시 그립니다.
     this.measure();
   }
 

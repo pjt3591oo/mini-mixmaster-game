@@ -221,3 +221,19 @@ test('어느 지역이든 문에서 다른 문이나 보스까지 걸어서 갈 
     }
   }
 });
+
+test('지도에서 문이나 마을 사람 근처를 누르면 그곳으로 맞춰 간다', () => {
+  const s = R.newState(), events = [];
+  const w = new World(s, (type, d) => events.push([type, d.id ?? d.to]));
+  const run = (sec) => { for (let t = 0; t < sec; t += 1 / 30) w.update(1 / 30); };
+  w.travel(w.zone.w - 125, w.zone.h / 2 + 45); // 문에서 조금 벗어난 곳
+  run(5);
+  assert.ok(events.some(([type, to]) => type === 'portal' && to === 'meadow'));
+  w.enterZone('town');
+  w.travel(420, 340);
+  run(5);
+  assert.ok(events.some(([type, id]) => type === 'npc' && id === 'mixer'));
+  w.hero.down = 1;
+  w.travel(200, 200);
+  assert.equal(w.hero.dest, null);
+});
