@@ -2,9 +2,12 @@
 // 좌표계: 발밑이 (0,0), 위쪽이 음수. 기본 크기는 키 약 44.
 import { SPECIES } from './data.js';
 import { INK, shade, shape, oval, poly, curve, eyes, cheeks, mouth, feet, star } from './art-kit.js';
-import { EXTRA } from './art-extra.js';
+import { EXTRA as NATIVE } from './art-extra.js';
+import { FRONTIER } from './art-frontier.js';
 
 export { INK, shade, star };
+
+const EXTRA = { ...NATIVE, ...FRONTIER }; // 전용 그림이 있는 몬스터
 
 const BODY = {
   beast(ctx, c, tier, a) {
@@ -133,7 +136,7 @@ const BODY = {
 
 /** 단계가 높을수록 커집니다. */
 export const sizeOf = (sp) => (0.86 + Math.min(5, sp.tier) * 0.12) * (sp.boss ? 1.9 : 1);
-const HALO = { dragon: 'rgba(255,214,102,.75)', demon: 'rgba(190,60,90,.6)', plant: 'rgba(130,200,110,.7)', bug: 'rgba(255,190,80,.7)', metal: 'rgba(120,210,200,.65)' };
+const HALO = { dragon: 'rgba(255,214,102,.75)', demon: 'rgba(190,60,90,.6)', plant: 'rgba(130,200,110,.7)', bug: 'rgba(255,190,80,.7)', metal: 'rgba(120,210,200,.65)', beast: 'rgba(255,205,120,.7)', bird: 'rgba(255,160,110,.65)', mystic: 'rgba(190,170,255,.7)' };
 
 /** 몬스터 한 마리. opts: t(시간), face(±1), step(걷기 -1~1), swing(공격 0~1), scale */
 export function drawCreature(ctx, sp, { t = 0, face = 1, moving = false, swing = 0, scale = 1, wind = 0, hurt = 0 } = {}) {

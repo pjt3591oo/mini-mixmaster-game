@@ -13,7 +13,10 @@
 <div id="hud" hidden>
   <section id="hero-card" class="card" aria-label="주인공 상태"></section>
   <section id="party" aria-label="출전 동료"></section>
-  <section id="quest" class="card" aria-label="퀘스트"></section>
+  <div id="side">
+    <section id="quest" class="card" aria-label="퀘스트"></section>
+    <button id="minimap" class="card" data-act="map" data-v="zone" aria-label="지도 열기 (M)"><canvas></canvas><span></span></button>
+  </div>
   <div id="zone-name" aria-live="polite"></div>
   <div id="toasts" aria-live="polite"></div>
   <button id="prompt" class="btn accent" data-act="interact" hidden></button>
@@ -34,6 +37,7 @@
       <div><dt>공격</dt><dd>몬스터 클릭 또는 스페이스</dd></div>
       <div><dt>구르기</dt><dd>우클릭 또는 V</dd></div>
       <div><dt>대화</dt><dd>클릭 또는 F</dd></div>
+      <div><dt>지도</dt><dd>미니맵 클릭 또는 M</dd></div>
     </dl>
   </div>
 </main>

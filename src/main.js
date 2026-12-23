@@ -16,6 +16,7 @@ function load() {
 
 const saved = load();
 const game = {
+  view: null,
   state: saved ?? newState(),
   world: null,
   running: false,
@@ -33,7 +34,7 @@ const game = {
 };
 setMuted(game.muted);
 
-const view = new Renderer($('view'));
+const view = game.view = new Renderer($('view'));
 
 function onEvent(type, d) {
   switch (type) {
@@ -62,7 +63,7 @@ function onEvent(type, d) {
     case 'shake': view.shake = d.power; play('slam'); break;
     case 'boss':
       play('success');
-      if (d.first && d.zone === 'ruins') setTimeout(() => ui.show('ending'), 1400);
+      if (d.first && d.zone === 'starsea') setTimeout(() => ui.show('ending'), 1400);
       else if (d.first) ui.toast('길을 막던 힘이 사라졌어요. 동쪽 포털이 열렸습니다!');
       break;
     case 'mutant': ui.toast(`돌연변이 ${d.sp.name}의 기척이 느껴져요!`, d.sp.id); break;
@@ -109,7 +110,7 @@ $('start').focus();
 const keys = new Set();
 const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const PRESS = { KeyQ: ['skill', 'spin'], KeyE: ['skill', 'cheer'], KeyR: ['skill', 'potion'], KeyV: ['skill', 'roll'], KeyF: ['interact'], KeyT: ['mode'], KeyH: ['home'] };
-const PANELS = { KeyI: 'bag', KeyC: 'stats', KeyK: 'dex' };
+const PANELS = { KeyI: 'bag', KeyC: 'stats', KeyK: 'dex', KeyM: 'map' };
 
 addEventListener('keydown', (e) => {
   if (!game.running || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -175,4 +176,4 @@ requestAnimationFrame(frame);
 addEventListener('pagehide', () => game.save());
 
 // 개발용: 주소에 ?debug를 붙이면 콘솔에서 game을 만질 수 있습니다.
-if (new URLSearchParams(location.search).has('debug')) window.game = Object.assign(game, { ui, view, step });
+if (new URLSearchParams(location.search).has('debug')) window.game = Object.assign(game, { ui, step });

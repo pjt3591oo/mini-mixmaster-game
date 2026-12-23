@@ -14,6 +14,11 @@ export function shape(ctx, fill, draw, line = 2.4) {
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   if (line) { ctx.lineWidth = line; ctx.strokeStyle = INK; ctx.stroke(); }
 }
+/** 외곽선이 있는 굵은 선 */
+export const line = (ctx, color, width, draw) => {
+  ctx.beginPath(); draw(ctx); ctx.strokeStyle = INK; ctx.lineWidth = width + 4.5; ctx.stroke();
+  ctx.beginPath(); draw(ctx); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+};
 export const oval = (x, y, rx, ry, rot = 0) => (c) => c.ellipse(x, y, rx, ry, rot, 0, 7);
 export const poly = (...p) => (c) => { c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); };
 export const curve = (sx, sy, ...q) => (c) => { c.moveTo(sx, sy); for (let i = 0; i < q.length; i += 4) c.quadraticCurveTo(q[i], q[i + 1], q[i + 2], q[i + 3]); };

@@ -14,11 +14,22 @@ const THEMES = {
   snow:    { ground: '#e3eef7', patch: '#d3e3f0', tuft: '#a9c3d8', path: '#c5d6e6', edge: '#8fb0cc' },
   sky:     { ground: '#d9ecfb', patch: '#eef8ff', tuft: '#a8cdec', path: '#fff6dc', edge: '#79b8ea' },
   ruins:   { ground: '#7f9088', patch: '#75857e', tuft: '#5c6d64', path: '#a59c80', edge: '#3f4d4a' },
+  maple:   { ground: '#dfa95f', patch: '#d69a50', tuft: '#b9713a', path: '#f0d3a0', edge: '#8d5a35' },
+  desert:  { ground: '#ecc98a', patch: '#e4bc78', tuft: '#c4935a', path: '#f8e3b4', edge: '#b9854f' },
+  swamp:   { ground: '#56756a', patch: '#4b695f', tuft: '#3a574f', path: '#8a8a66', edge: '#2b4440' },
+  starsea: { ground: '#3d3f7d', patch: '#363772', tuft: '#6a6cb8', path: '#5f5aa6', edge: '#1f1f49' },
 };
 // 땅에 흩뿌리는 작은 조각의 색과, 어두운 지역의 화면 가장자리 색
-const SPECK = { forest: '#d9c79a', cave: '#b9b5f0', volcano: '#ff8a4a', beach: '#fff7e6', snow: '#ffffff', sky: '#ffffff', ruins: '#c7a75a' };
-const VIGNETTE = { cave: 'rgba(20,14,56,.55)', volcano: 'rgba(60,8,4,.5)', ruins: 'rgba(14,34,34,.5)' };
-const TALL = new Set(['icedragon', 'snowbot', 'frostimp', 'serpent', 'scarab', 'mask', 'nell', 'ygran']);
+const SPECK = { forest: '#d9c79a', cave: '#b9b5f0', volcano: '#ff8a4a', beach: '#fff7e6', snow: '#ffffff', sky: '#ffffff', ruins: '#c7a75a', maple: '#e2573f', desert: '#fff6d8', swamp: '#a8d8a0', starsea: '#fff3b8' };
+const VIGNETTE = { cave: 'rgba(20,14,56,.55)', volcano: 'rgba(60,8,4,.5)', ruins: 'rgba(14,34,34,.5)', swamp: 'rgba(8,30,34,.55)', starsea: 'rgba(10,8,44,.5)' };
+// 화면에 떠다니는 것: 개수, 색, 떨어지는 속도(음수면 떠오름), 크기, 깜빡임
+const WEATHER = {
+  snow: { n: 70, colors: ['rgba(255,255,255,.9)'], fall: 0.05, size: 1.4 },
+  maple: { n: 26, colors: ['#e2573f', '#f0a03c', '#c9432f'], fall: 0.035, size: 3, leaf: true },
+  swamp: { n: 24, colors: ['#e8ff9a'], fall: -0.012, size: 1.8, blink: true },
+  starsea: { n: 60, colors: ['#ffffff', '#ffe9a8', '#bcd4ff'], fall: 0.006, size: 1, blink: true },
+};
+const TALL = new Set(['icedragon', 'snowbot', 'frostimp', 'serpent', 'scarab', 'mask', 'nell', 'ygran', 'fennec', 'cactus', 'scorpion', 'lantern', 'moth', 'comet', 'satellite', 'raon', 'hwi', 'sera']);
 const TEXT = {
   hit: ['#fff', 17], crit: ['#ffd23f', 25], strong: ['#ffa64d', 20], weak: ['#c9d3dc', 15], taken: ['#ff7b6b', 17],
   heavy: ['#ffb14d', 27], heal: ['#8ff0a0', 16], miss: ['#dfe3ee', 14], gold: ['#ffe07a', 15], level: ['#fff3a0', 23], skill: ['#ffffff', 16],
@@ -87,9 +98,19 @@ export class Renderer {
     for (let i = 0; i < 60; i++) { g.beginPath(); g.ellipse(rng() * z.w, rng() * z.h, 60 + rng() * 130, 30 + rng() * 60, 0, 0, 7); g.fill(); }
     // 포털을 잇는 길
     g.strokeStyle = T.path; g.lineCap = 'round'; g.lineWidth = 62;
-    g.beginPath(); g.moveTo(world.portals[0].to === z.prev ? 60 : 180, z.h / 2);
-    for (let x = 200; x < z.w - 80; x += 160) g.quadraticCurveTo(x, z.h / 2 + Math.sin(x * 0.01 + z.seed) * (z.safe ? 0 : 60), x + 80, z.h / 2 + (z.safe ? 0 : Math.sin(x * 0.012 + z.seed) * 36));
-    g.lineTo(z.w - 60, z.h / 2); g.stroke();
+    g.beginPath();
+    if (z.links.west || z.links.east) {
+      g.moveTo(z.links.west ? 60 : 180, z.h / 2);
+      for (let x = 200; x < z.w - 80; x += 160) g.quadraticCurveTo(x, z.h / 2 + Math.sin(x * 0.01 + z.seed) * (z.safe ? 0 : 60), x + 80, z.h / 2 + (z.safe ? 0 : Math.sin(x * 0.012 + z.seed) * 36));
+      g.lineTo(z.w - 60, z.h / 2);
+    }
+    for (const p of world.portals) if (p.dy) { // 북쪽·남쪽 문에서 한가운데로, 샛길 지역이면 반대쪽 끝까지
+      const end = z.links.west || z.links.east ? z.h / 2 : p.dy > 0 ? z.h - 170 : 170;
+      g.moveTo(p.x, p.y);
+      for (let y = p.y + p.dy * 80; (end - y) * p.dy > 60; y += p.dy * 160) g.quadraticCurveTo(p.x + Math.sin(y * 0.011 + z.seed) * 80, y, p.x + Math.sin(y * 0.013 + z.seed) * 45, y + p.dy * 80);
+      g.lineTo(p.x, end);
+    }
+    g.stroke();
     if (z.safe) {
       g.lineWidth = 46;
       for (const n of world.npcs) { g.beginPath(); g.moveTo(n.x, n.y + 30); g.lineTo(n.x, z.h / 2); g.stroke(); }
@@ -164,7 +185,7 @@ export class Renderer {
     }
     for (const f of world.fx) if (f.t >= 0 && f.type !== 'corpse' && f.type !== 'trail') this.effect(f, world);
 
-    if (z.theme === 'snow' && !this.calm) this.snowfall(world.time);
+    if (WEATHER[z.theme] && !this.calm) this.weather(world.time, WEATHER[z.theme]);
     if (VIGNETTE[z.theme]) this.edge('rgba(0,0,0,0)', VIGNETTE[z.theme]);
     const low = h.hp > 0 && h.hp < h.stats.maxHp * 0.25 ? 0.28 : 0, red = Math.max(low, this.pain * 0.5);
     if (red > 0.01) this.edge('rgba(225,30,40,0)', `rgba(225,30,40,${red})`);
@@ -181,15 +202,21 @@ export class Renderer {
     ctx.fillRect(0, 0, cw, ch);
   }
 
-  snowfall(t) {
-    const c = this.ctx, w = this.canvas.width, h = this.canvas.height;
+  weather(t, W) {
+    const c = this.ctx, w = this.canvas.width, h = this.canvas.height, q = this.scale / this.zoom;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = 'rgba(255,255,255,.9)';
-    for (let i = 0; i < 70; i++) {
-      const x = (((i * 137.5 + Math.sin(t + i) * 18 - this.cam.x * 0.4) % w) + w) % w;
-      const y = (((i * 91.7) / h + t * (0.05 + (i % 7) * 0.012)) % 1) * h;
-      c.beginPath(); c.arc(x, y, (1.4 + (i % 4) * 0.7) * (this.scale / this.zoom), 0, 7); c.fill();
+    for (let i = 0; i < W.n; i++) {
+      const x = (((i * 137.5 * q + Math.sin(t + i) * 18 - this.cam.x * 0.4) % w) + w) % w;
+      const y = ((((i * 0.6180339 + t * W.fall * (1 + (i % 7) * 0.24)) % 1) + 1) % 1) * h;
+      const r = W.size * (1 + (i % 4) * 0.5) * q;
+      c.fillStyle = W.colors[i % W.colors.length];
+      if (W.blink) c.globalAlpha = 0.25 + 0.75 * Math.abs(Math.sin(t * 1.4 + i * 2.3));
+      c.beginPath();
+      if (W.leaf) c.ellipse(x, y, r * 1.5, r * (0.35 + 0.5 * Math.abs(Math.sin(t * 2 + i))), t + i, 0, 7);
+      else c.arc(x, y, r, 0, 7);
+      c.fill();
     }
+    c.globalAlpha = 1;
   }
 
   shadow(x, y, r) {

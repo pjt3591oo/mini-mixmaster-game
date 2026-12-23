@@ -5,7 +5,7 @@ import * as R from '../src/rules.js';
 import { World, seeded } from '../src/world.js';
 
 const POWER = (c) => SPECIES[c.species].tier * 12 + c.level;
-const NEED = { meadow: 1, beach: 4, forest: 6, cave: 11, snow: 14, volcano: 16, sky: 21, ruins: 26 };
+const NEED = { meadow: 1, beach: 4, forest: 6, maple: 8, cave: 11, snow: 13, desert: 15, volcano: 17, sky: 21, swamp: 24, ruins: 26, starsea: 31 };
 
 function play(seed, limitMin = 180) {
   const rng = seeded(seed);
@@ -13,7 +13,7 @@ function play(seed, limitMin = 180) {
   const log = [];
   const stat = { downs: 0, sealed: 0, mixOk: 0, mixFail: 0 };
   let t = 0;
-  const bossAt = { volcano: 21, ruins: 30 };
+  const bossAt = { volcano: 21, ruins: 30, starsea: 36 };
   const slainAt = {};
   const w = new World(s, (type, d) => {
     if (type === 'down') { stat.downs++; if (w.mobs.some((m) => m.boss && m.target)) bossAt[w.zoneId] = s.hero.level + 1; }
@@ -54,7 +54,7 @@ function play(seed, limitMin = 180) {
 
   town();
   let since = 0;
-  while (t < limitMin * 60 && !s.counters.bosses.ruins) {
+  while (t < limitMin * 60 && !s.counters.bosses.starsea) {
     const dt = 1 / 30;
     t += dt; since += dt;
     const h = w.hero;
@@ -77,7 +77,7 @@ function play(seed, limitMin = 180) {
     if (slam) Object.assign(input, { x: h.x - slam.x || 1, y: h.y - slam.y });
     w.update(dt, input);
   }
-  return { seed, minutes: +(t / 60).toFixed(1), clear: !!s.counters.bosses.ruins, slainAt, hero: s.hero.level, quest: `${Object.keys(s.quests).length}/${QUESTS.length}`, dex: Object.keys(s.dex.got).length, ...stat, log };
+  return { seed, minutes: +(t / 60).toFixed(1), clear: !!s.counters.bosses.starsea, slainAt, hero: s.hero.level, quest: `${Object.keys(s.quests).length}/${QUESTS.length}`, dex: Object.keys(s.dex.got).length, ...stat, log };
 }
 
 const seeds = process.argv[2] ? [Number(process.argv[2])] : [1, 2, 3, 4, 5];

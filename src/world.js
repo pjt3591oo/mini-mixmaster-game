@@ -10,6 +10,13 @@ const ALLY_SPEED = 215;
 const ROLL = { time: 0.26, speed: 560, safe: 0.34 }; // 구르기: 지속 시간, 속도, 무적 시간
 const COMBO = [{ power: 0.95, rest: 0.92 }, { power: 1, rest: 0.92 }, { power: 1.5, rest: 1.25 }]; // 3타째가 강한 연속 베기
 const IMPACT = 0.1; // 휘두르기 시작부터 무기가 닿기까지
+// 네 방향의 문. dx, dy는 문에서 지역 안쪽을 향하는 방향입니다.
+const GATES = {
+  west: (z) => ({ x: 70, y: z.h / 2, dx: 1, dy: 0 }),
+  east: (z) => ({ x: z.w - 70, y: z.h / 2, dx: -1, dy: 0 }),
+  north: (z) => ({ x: z.w / 2, y: 120, dx: 0, dy: 1 }),
+  south: (z) => ({ x: z.w / 2, y: z.h - 60, dx: 0, dy: -1 }),
+};
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function seeded(seed) {
@@ -62,16 +69,14 @@ export class World {
     this.fx = [];
     this.respawns = [];
     this.later = [];
-    this.portals = [];
-    if (z.prev) this.portals.push({ to: z.prev, x: 70, y: z.h / 2 });
-    if (z.next) this.portals.push({ to: z.next, x: z.w - 70, y: z.h / 2 });
+    this.portals = Object.entries(z.links).map(([side, to]) => ({ to, side, ...GATES[side](z) }));
     this.npcs = z.npcs ?? [];
     this.obstacles = buildObstacles(z, this.portals, this.npcs);
 
-    const gate = this.portals.find((p) => p.to === from) ?? this.portals.find((p) => p.to === z.prev);
+    const gate = this.portals.find((p) => p.to === from) ?? this.portals.find((p) => p.side === z.entry);
     const h = this.hero;
-    h.x = gate ? gate.x + (gate.x < z.w / 2 ? 90 : -90) : z.w / 2;
-    h.y = gate ? gate.y : z.h / 2 + 170;
+    h.x = gate ? gate.x + gate.dx * 90 : z.w / 2;
+    h.y = gate ? gate.y + gate.dy * 90 : z.h / 2 + 170;
     Object.assign(h, { target: null, dest: null, goal: null, down: 0, act: null, roll: null, safe: 0, kx: 0, ky: 0 });
 
     if (!this.state.visited.includes(id)) this.state.visited.push(id);
@@ -89,9 +94,9 @@ export class World {
       x = 140 + this.rng() * (z.w - 280);
       y = 110 + this.rng() * (z.h - 220);
     } while (++tries < 30 && (Math.hypot(x - this.hero.x, y - this.hero.y) < 330 || this.blocked(x, y, 24) || (z.boss && Math.abs(x - (z.w - BOSS_GAP)) < 340)));
-    // 동쪽으로 갈수록 레벨이 높아집니다.
-    const [lo, hi] = z.levels;
-    const level = clamp(Math.round(lo + (x / z.w) * (hi - lo) + (this.rng() - 0.5)), lo, hi);
+    // 들어온 문에서 멀어질수록 레벨이 높아집니다.
+    const [lo, hi] = z.levels, deep = { west: x / z.w, east: 1 - x / z.w, north: y / z.h, south: 1 - y / z.h }[z.entry];
+    const level = clamp(Math.round(lo + deep * (hi - lo) + (this.rng() - 0.5)), lo, hi);
     const rare = z.mutant && this.rng() < MUTANT_SPAWN && !this.mobs.some((m) => m.sp.mutant);
     const m = this.makeMob(SPECIES[rare ? z.mutant : pick(z.spawns, this.rng)], level, x, y);
     if (rare) {
@@ -180,7 +185,12 @@ export class World {
     if (mob) return Object.assign(h, { target: mob, dest: null, goal: null });
     const npc = near(this.npcs, 26);
     if (npc) return Object.assign(h, { target: null, goal: npc, dest: { x: npc.x, y: npc.y + 58 } });
-    Object.assign(h, { target: null, goal: null, dest: { x: clamp(x, 20, this.zone.w - 20), y: clamp(y, 20, this.zone.h - 20) } });
+    this.walkTo(x, y);
+  }
+
+  walkTo(x, y) {
+    if (this.hero.down) return;
+    Object.assign(this.hero, { target: null, goal: null, dest: { x: clamp(x, 24, this.zone.w - 24), y: clamp(y, 50, this.zone.h - 20) } });
   }
 
   attackNearest() {
@@ -277,7 +287,8 @@ export class World {
     const gate = this.portals.find((p) => dist(p, this.hero) < 42);
     if (gate) {
       // 이동 전에 살짝 밀어내 같은 포털이 연달아 발동하지 않게 합니다.
-      this.hero.x += gate.x < this.zone.w / 2 ? 50 : -50;
+      this.hero.x += gate.dx * 50;
+      this.hero.y += gate.dy * 50;
       Object.assign(this.hero, { dest: null, target: null });
       if (this.locked(gate.to)) this.emit('toast', { msg: `${BOSSES[ZONES[gate.to].needs].name}의 힘이 길을 막고 있어요. 먼저 보스를 쓰러뜨리세요.` });
       else this.emit('portal', { to: gate.to });

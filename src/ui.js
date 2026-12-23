@@ -1,8 +1,9 @@
 // HUD와 창(가방·믹스·상점·도감·능력치·이동). 모든 버튼은 data-act로 처리합니다.
-import { SPECIES, FAMILIES, FAMILY_ORDER, PREFIXES, RECIPES, ZONES, ZONE_ORDER, BAG_MAX, PARTY_MAX, strongAgainst } from './data.js';
+import { SPECIES, FAMILIES, FAMILY_ORDER, PREFIXES, RECIPES, ZONES, ZONE_ORDER, BOSSES, BAG_MAX, PARTY_MAX, strongAgainst, route } from './data.js';
 import * as R from './rules.js';
 import { SKILLS } from './world.js';
 import { portrait } from './art.js';
+import { drawZoneMap, MAP_COLORS } from './map.js';
 import { play } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,16 +30,21 @@ export class UI {
     this.sel = null;
     this.mix = { main: null, sub: null, busy: false, result: null };
     this.confirm = null;
+    this.map = { tab: 'zone', sel: null };
     this.cover = { right: 0, bottom: 0 };
     this.pressing = false; // 창의 버튼을 누르고 있는 중
     document.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
       if (b && !b.disabled) { play('click'); this.act(b.dataset.act, b.dataset.v); }
+      else if (e.target.id === 'zone-map') { // 지도를 누른 곳으로 걸어갑니다.
+        const r = e.target.getBoundingClientRect(), { world: w } = this.g;
+        w.walkTo(((e.clientX - r.left) / r.width) * w.zone.w, ((e.clientY - r.top) / r.height) * w.zone.h);
+      }
     });
     $('panel').addEventListener('pointerdown', () => { this.pressing = true; });
     for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { this.pressing = false; });
     addEventListener('resize', () => this.measure());
-    $('menu').innerHTML = [['stats', '능력치', 'C'], ['bag', '가방', 'I'], ['dex', '도감', 'K'], ['mode', '호위', 'T'], ['home', '귀환', 'H'], ['help', '설정', 'Esc']]
+    $('menu').innerHTML = [['stats', '능력치', 'C'], ['bag', '가방', 'I'], ['dex', '도감', 'K'], ['map', '지도', 'M'], ['mode', '호위', 'T'], ['home', '귀환', 'H'], ['help', '설정', 'Esc']]
       .map(([id, name, key]) => `<button class="btn menu" data-act="${id}" id="m-${id}"><span>${name}</span><small>${key}</small></button>`).join('');
     $('skills').innerHTML = [['roll', 'V'], ['spin', 'Q'], ['cheer', 'E'], ['potion', 'R']]
       .map(([id, key]) => `<button class="btn skill" data-act="skill" data-v="${id}" id="s-${id}" title="${SKILLS[id].desc}"><span>${SKILLS[id].name}</span><small>${key}</small><i></i></button>`).join('');
@@ -66,9 +72,26 @@ export class UI {
     $('m-stats').classList.toggle('alert', h.points > 0);
     $('m-mode').firstElementChild.textContent = w.mode === 'hunt' ? '사냥' : '호위';
     $('m-home').disabled = w.zoneId === 'town';
+    this.minimap();
     const found = w.nearNpc(), npc = found?.id === this.open ? null : found;
     $('prompt').hidden = !npc;
     if (npc) $('prompt').textContent = npc.id === 'mixer' ? '보글과 믹스하기 (F)' : npc.id === 'shop' ? '물건 보기 (F)' : '샘물 마시기 (F)';
+  }
+
+  // ---------- 지도 ----------
+  /** 지금 퀘스트를 하러 가려면 다음에 어느 지역으로 가야 하는지 */
+  guide() {
+    const zone = R.currentQuest(this.g.state)?.zone;
+    return zone ? route(this.g.world.zoneId, zone)[1] ?? null : null;
+  }
+
+  minimap() {
+    const { world: w } = this.g, z = w.zone, c = $('minimap').firstElementChild;
+    const width = 300, height = Math.round((width * z.h) / z.w);
+    if (c.height !== height || c.width !== width) { c.width = width; c.height = height; }
+    drawZoneMap(c, w, this.g.view, { scale: 1.8, guide: this.guide() });
+    const text = z.name + (z.levels ? ` Lv${z.levels.join('~')}` : ''), tag = $('minimap').lastElementChild;
+    if (tag.textContent !== text) tag.textContent = text;
   }
 
   toast(msg, species) {
@@ -128,6 +151,7 @@ export class UI {
 
   /** 창을 열어 둔 동안 바뀐 체력, 골드, 코어를 반영합니다. */
   refresh() {
+    this.paint();
     if (!this.open || this.mix.busy || this.pressing) return;
     if (!this.inReach(this.open) && !(this.open === 'mixer' && this.mix.result)) return this.close();
     const { html, title, small } = this.view();
@@ -139,6 +163,12 @@ export class UI {
     next.innerHTML = html;
     morph($('panel'), next);
     this.measure();
+  }
+
+  /** 지도 창의 캔버스는 움직이는 점이 많아 글자와 따로 매번 그립니다. */
+  paint() {
+    const c = this.open === 'map' && $('zone-map');
+    if (c) drawZoneMap(c, this.g.world, this.g.view, { scale: 2, labels: true, guide: this.guide() });
   }
 
   view() {
@@ -158,6 +188,7 @@ export class UI {
     if (this.drawn === this.open) $('panel').querySelector('.body').scrollTop = old;
     this.drawn = this.open;
     if (focus?.act) [...$('panel').querySelectorAll('[data-act]')].find((b) => b.dataset.act === focus.act && b.dataset.v === focus.v && !b.disabled)?.focus({ preventScroll: true });
+    this.paint();
     this.measure();
   }
 
@@ -269,10 +300,56 @@ export class UI {
       + `<section class="dex-row"><h3>신화</h3><div class="dex">${all.filter((x) => x.tier === 6).map(card).join('')}</div></section><section class="dex-row"><h3>돌연변이 (믹스 불가, 사냥으로만 획득)</h3><div class="dex">${all.filter((x) => x.mutant).map(card).join('')}</div></section>`];
   }
 
+  mapPanel() {
+    const { state: s, world: w } = this.g, here = w.zoneId, z = w.zone, m = this.map;
+    const tabs = `<div class="tabs">${[['zone', '지금 지역'], ['world', '세계 지도']].map(([id, name]) => `<button class="btn ${m.tab === id ? 'accent' : ''}" data-act="maptab" data-v="${id}" aria-pressed="${m.tab === id}">${name}</button>`).join('')}</div>`;
+    const quest = R.currentQuest(s), goal = quest?.zone;
+    if (m.tab === 'zone') {
+      const next = this.guide();
+      const tip = goal === here ? `퀘스트 '${quest.title}'${josa(quest.title, '을', '를')} 여기서 할 수 있어요.` : next ? `퀘스트 '${quest.title}': ${ZONES[next].name} 쪽 문으로 가세요.` : z.desc;
+      const legend = [['mob', '몬스터'], ['mutant', '돌연변이'], ['boss', '보스'], ['ally', '동료'], ['core', '코어'], ['portal', '문']];
+      return [`${z.name}${z.levels ? ` Lv${z.levels.join('~')}` : ''}`, `${tabs}<canvas id="zone-map" width="1160" height="${Math.round((1160 * z.h) / z.w)}" role="img" aria-label="${z.name} 지도"></canvas>
+        <p class="legend">${legend.map(([k, name]) => `<span style="--c:${MAP_COLORS[k]}">${name}</span>`).join('')}</p><p>${tip}</p><p class="note">지도를 누르면 그곳으로 걸어가요.</p>`];
+    }
+    const been = (id) => id === 'town' || s.visited.includes(id);
+    const heard = (id) => been(id) || id === goal || Object.values(ZONES[id].links).some(been); // 가 본 곳과 그 이웃만 이름을 압니다.
+    const lines = Object.entries(ZONES).flatMap(([id, a]) => Object.values(a.links).filter((to) => ZONE_ORDER.indexOf(to) > ZONE_ORDER.indexOf(id)).map((to) => {
+      const [x1, y1] = a.at, [x2, y2] = ZONES[to].at;
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${been(id) && been(to) ? 'on' : ''}"/>`;
+    })).join('');
+    const sel = ZONES[m.sel] ? m.sel : here, t = ZONES[sel];
+    const nodes = ZONE_ORDER.map((id) => {
+      const a = ZONES[id], cls = [been(id) ? 'been' : '', id === here ? 'here' : '', id === sel ? 'sel' : '', id === goal ? 'goal' : ''].join(' ');
+      return `<button class="node ${cls}" style="left:${a.at[0]}%;top:${a.at[1]}%;--t:var(--z-${a.theme})" data-act="mapsel" data-v="${id}" aria-pressed="${id === sel}"><i>${a.boss ? '♛' : a.safe ? '⌂' : ''}</i>${heard(id) ? a.name : '???'}${a.levels ? `<small>Lv${a.levels.join('~')}</small>` : ''}</button>`;
+    }).join('');
+
+    let detail;
+    if (!heard(sel)) detail = '<h3>???</h3><p class="note">가까운 지역까지 가면 이름을 알 수 있어요.</p>';
+    else {
+      const boss = BOSSES[sel], lock = w.locked(sel);
+      const mons = [...(t.spawns ?? []), ...(t.mutant ? [t.mutant] : [])].map((id) => {
+        const got = s.dex.got[id], seen = got || s.dex.seen[id];
+        return `<span class="mon ${got ? '' : 'miss'}"><img src="${portrait(id, { silhouette: !seen })}" alt="">${seen ? SPECIES[id].name : '???'}</span>`;
+      }).join('');
+      const go = sel === here ? '<b>지금 여기 있어요</b>'
+        : sel === 'town' ? '<button class="btn accent" data-act="home">귀환</button>'
+        : lock ? `<span class="note">${BOSSES[t.needs].name}${josa(BOSSES[t.needs].name, '을', '를')} 쓰러뜨리면 열려요.</span>`
+        : !been(sel) ? '<span class="note">아직 걸어서 가 보지 않았어요.</span>'
+        : here === 'town' ? `<button class="btn accent" data-act="warp" data-v="${sel}">이동</button>`
+        : '<span class="note">마을에서 바로 이동할 수 있어요.</span>';
+      detail = `<div class="row"><h3>${t.name}${t.levels ? ` Lv${t.levels.join('~')}` : ''}</h3>${go}</div><p class="note">${t.desc}${t.safe ? '' : `. 처치 ${s.counters.kills[sel] ?? 0}마리`}${boss ? `, 보스 Lv${boss.level} ${boss.name}(${s.counters.bosses[sel] ? `${s.counters.bosses[sel]}번 물리침` : '아직 못 이김'})` : ''}</p><div class="mons">${mons}</div>`;
+    }
+    return ['세계 지도', `${tabs}<div class="world"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div><div class="place">${detail}</div>`];
+  }
+
   warpPanel() {
-    const s = this.g.state;
-    return ['어디로 갈까요?', ZONE_ORDER.slice(1).filter((id) => id === 'meadow' || s.visited.includes(id)).map((id) =>
+    return ['어디로 갈까요?', ZONE_ORDER.slice(1).filter((id) => this.canWarp(id)).map((id) =>
       `<div class="item"><div><b>${ZONES[id].name}</b><p class="note">몬스터 Lv${ZONES[id].levels.join('~')}</p></div><button class="btn accent" data-act="warp" data-v="${id}">이동</button></div>`).join(''), true];
+  }
+
+  canWarp(id) {
+    const { state: s, world: w } = this.g;
+    return w.zoneId === 'town' && ZONES[id] && !ZONES[id].safe && (id === 'meadow' || s.visited.includes(id)) && !w.locked(id);
   }
 
   helpPanel() {
@@ -286,7 +363,7 @@ export class UI {
 
   endingPanel() {
     const s = this.g.state;
-    return ['태엽대제 크로노를 물리쳤어요!', `<div class="result"><img src="${portrait('hero')}" alt=""><h3>최고의 믹스 장인</h3><p>주인공 Lv${s.hero.level}, 도감 ${Object.keys(s.dex.got).length}/${Object.keys(SPECIES).length}</p><p class="note">멈췄던 시간이 다시 흐르기 시작했어요. 신화의 6단계와 돌연변이가 아직 기다리고 있어요.</p><button class="btn accent" data-act="close">모험 계속하기</button></div>`, true];
+    return ['별삼킴 오로트를 물리쳤어요!', `<div class="result"><img src="${portrait('hero')}" alt=""><h3>최고의 믹스 장인</h3><p>주인공 Lv${s.hero.level}, 도감 ${Object.keys(s.dex.got).length}/${Object.keys(SPECIES).length}</p><p class="note">삼켜졌던 별들이 하늘로 돌아갔어요. 신화의 6단계와 돌연변이가 아직 기다리고 있어요.</p><button class="btn accent" data-act="close">모험 계속하기</button></div>`, true];
   }
 
   // ---------- 버튼 ----------
@@ -296,6 +373,12 @@ export class UI {
     if (name !== 'release' && name !== 'reset') this.confirm = null;
     switch (name) {
       case 'close': return this.close();
+      case 'map':
+        if (v) this.map.tab = v;
+        this.map.sel = null;
+        return this.open === 'map' ? this.close() : this.show('map');
+      case 'maptab': this.map.tab = v; break;
+      case 'mapsel': this.map.sel = v; break;
       case 'bag': case 'dex': case 'stats': case 'help': return this.open === name ? this.close() : this.show(name);
       case 'mode': w.mode = w.mode === 'hunt' ? 'guard' : 'hunt'; return this.toast(w.mode === 'hunt' ? '동료들이 가까운 적을 먼저 공격해요.' : '동료들이 곁을 지키며 함께 싸워요.');
       case 'home': return this.g.home();
@@ -354,7 +437,9 @@ export class UI {
       case 'point':
         if (h.points > 0) { h.points--; h.stats[v]++; w.refreshStats(); }
         break;
-      case 'warp': this.close(); w.enterZone(v, ZONES[v].prev); return;
+      case 'warp':
+        if (!this.canWarp(v)) return;
+        this.close(); w.enterZone(v); return;
       case 'sound': this.g.toggleSound(); break;
       case 'reset':
         if (this.confirm !== 'reset') { this.confirm = 'reset'; break; }

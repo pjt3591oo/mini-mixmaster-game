@@ -37,6 +37,65 @@ export const SCENERY = {
     c.strokeStyle = INK; c.lineWidth = 5.4; c.stroke();
     c.fillStyle = v < 0.75 ? '#ffd5e2' : '#fff'; c.fill();
   },
+  maple(c, r, v, outline) {
+    if (v < 0.8) { // 단풍나무
+      outline('#7d5238', () => c.roundRect(-r * 0.24, -r * 1.4, r * 0.48, r * 1.4 + 4, 4));
+      const leaf = v < 0.3 ? '#e2573f' : v < 0.55 ? '#f0a03c' : '#c9502f';
+      c.beginPath();
+      for (const [x, y, s] of [[-0.9, -1.8, 0.75], [0.9, -1.8, 0.75], [-0.45, -2.7, 0.8], [0.5, -2.7, 0.8], [0, -3.2, 0.65], [0, -1.9, 0.9]]) { c.moveTo(x * r + s * r, y * r); c.arc(x * r, y * r, s * r, 0, 7); }
+      c.strokeStyle = INK; c.lineWidth = 5.6; c.stroke(); c.fillStyle = leaf; c.fill();
+      c.fillStyle = 'rgba(255,240,200,.45)'; c.beginPath(); c.ellipse(-r * 0.5, -r * 3, r * 0.4, r * 0.22, -0.5, 0, 7); c.fill();
+      return;
+    }
+    outline('#8a6a4d', () => c.roundRect(-r * 0.9, -r * 0.9, r * 1.8, r * 0.9 + 4, 6)); // 그루터기
+    outline('#e9c794', () => c.ellipse(0, -r * 0.9, r * 0.9, r * 0.4, 0, 0, 7));
+    c.strokeStyle = '#b98b5a'; c.lineWidth = 2; c.beginPath(); c.ellipse(0, -r * 0.9, r * 0.5, r * 0.2, 0, 0, 7); c.stroke();
+  },
+  desert(c, r, v, outline) {
+    if (v < 0.5) { // 기둥 선인장
+      const g = '#6fae68';
+      for (const s of [-1, 1]) outline(g, () => { const y = s < 0 ? -1.3 : -1.8; c.roundRect(s > 0 ? r * 0.2 : -r * 1.1, y * r, r * 0.9, r * 0.42, 6); c.roundRect(s > 0 ? r * 0.75 : -r * 1.15, (y - 0.75) * r, r * 0.42, r * 1.1, 6); });
+      outline(g, () => c.roundRect(-r * 0.38, -r * 2.8, r * 0.76, r * 2.8 + 4, r * 0.38));
+      c.strokeStyle = '#4b8a4c'; c.lineWidth = 2;
+      for (const x of [-0.12, 0.12]) { c.beginPath(); c.moveTo(x * r, -r * 2.5); c.lineTo(x * r, 0); c.stroke(); }
+      outline('#f59ab5', () => c.arc(0, -r * 2.8, r * 0.24, 0, 7), 2);
+      return;
+    }
+    outline('#d49a63', () => { c.moveTo(-r * 1.3, 5); c.lineTo(-r, -r * 1.2); c.lineTo(-r * 0.3, -r * 1.9); c.lineTo(r * 0.8, -r * 1.6); c.lineTo(r * 1.25, 4); c.closePath(); }); // 층진 바위
+    c.strokeStyle = '#a96f45'; c.lineWidth = 2.6;
+    for (const y of [-0.5, -1.05]) { c.beginPath(); c.moveTo(-r * 0.95, y * r); c.quadraticCurveTo(0, (y + 0.18) * r, r * 0.95, y * r); c.stroke(); }
+  },
+  swamp(c, r, v, outline) {
+    if (v < 0.45) { // 늘어진 나무
+      outline('#5b4f4a', () => { c.moveTo(-r * 0.7, 4); c.quadraticCurveTo(-r * 0.2, -r * 0.8, -r * 0.35, -r * 2.2); c.lineTo(r * 0.35, -r * 2.2); c.quadraticCurveTo(r * 0.2, -r * 0.8, r * 0.7, 4); c.closePath(); });
+      outline('#3f7a68', () => { c.moveTo(-r * 1.6, -r * 1.2); c.quadraticCurveTo(-r * 1.8, -r * 3.4, 0, -r * 3.5); c.quadraticCurveTo(r * 1.8, -r * 3.4, r * 1.6, -r * 1.2); for (let i = 3; i >= -3; i--) c.quadraticCurveTo(r * (i * 0.46 + 0.28), -r * (i % 2 ? 1.2 : 2.1), r * i * 0.46, -r * (i % 2 ? 2 : 1.4)); c.closePath(); });
+      return;
+    }
+    if (v < 0.75) { // 부들
+      c.lineCap = 'round';
+      for (const [x, h] of [[-0.7, 2], [0, 2.8], [0.65, 2.3]]) {
+        c.strokeStyle = INK; c.lineWidth = 6; c.beginPath(); c.moveTo(x * r * 0.7, 3); c.lineTo(x * r, -h * r); c.stroke();
+        c.strokeStyle = '#6f9a5e'; c.lineWidth = 2.6; c.stroke();
+        outline('#8a5a3c', () => c.roundRect(x * r - r * 0.17, -h * r, r * 0.34, r * 0.95, r * 0.17), 2.4);
+      }
+      return;
+    }
+    outline('#7f8f86', () => c.ellipse(0, -r * 0.5, r * 1.2, r * 0.8, 0, 0, 7)); // 이끼 낀 바위
+    outline('#74b36b', () => { c.ellipse(-r * 0.1, -r * 0.95, r * 0.9, r * 0.42, -0.1, 0, 7); }, 2.2);
+  },
+  starsea(c, r, v, outline) {
+    if (v < 0.5) { // 떠 있는 별 조각
+      const y = -r * 0.5;
+      outline('#ffe08a', () => { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5 + v, k = (i % 2 ? 0.75 : 1.55) * r; c.lineTo(Math.cos(a) * k, y - r + Math.sin(a) * k); } c.closePath(); });
+      c.fillStyle = 'rgba(255,255,255,.65)'; c.beginPath(); c.arc(-r * 0.3, y - r * 1.3, r * 0.25, 0, 7); c.fill();
+      return;
+    }
+    outline(v < 0.75 ? '#8f86d8' : '#7fb0dc', () => c.arc(0, -r * 1.2, r * 1.2, 0, 7)); // 작은 행성
+    c.fillStyle = 'rgba(30,24,80,.28)';
+    for (const [x, y, s] of [[-0.5, -1.5, 0.28], [0.35, -0.8, 0.22], [0.4, -1.75, 0.16]]) { c.beginPath(); c.arc(x * r, y * r, s * r, 0, 7); c.fill(); }
+    c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.ellipse(0, -r * 1.2, r * 1.9, r * 0.45, -0.25, -0.35, Math.PI + 0.35); c.stroke();
+    c.strokeStyle = '#ffd9a0'; c.lineWidth = 3.4; c.stroke();
+  },
   ruins(c, r, v, outline) {
     if (v < 0.6) { // 부러진 기둥
       outline('#b5b8a4', () => { c.moveTo(-r * 0.65, 4); c.lineTo(-r * 0.65, -r * 2.1); c.lineTo(-r * 0.2, -r * 2.5); c.lineTo(r * 0.15, -r * 2); c.lineTo(r * 0.65, -r * 2.4); c.lineTo(r * 0.65, 4); c.closePath(); });

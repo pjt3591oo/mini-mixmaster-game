@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECIES, RECIPES, ZONES, FAMILY_ORDER, strongAgainst } from '../src/data.js';
+import { SPECIES, RECIPES, ZONES, ZONE_ORDER, BOSSES, QUESTS, FAMILY_ORDER, strongAgainst, route } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { World } from '../src/world.js';
 
@@ -144,9 +144,13 @@ test('보스를 쓰러뜨리기 전에는 구름정원으로 갈 수 없다', ()
 });
 
 test('지역은 앞뒤로 빠짐없이 이어지고 돌연변이는 믹스 공식에 쓰이지 않는다', () => {
+  const opposite = { west: 'east', east: 'west', north: 'south', south: 'north' };
   for (const [id, z] of Object.entries(ZONES)) {
-    if (z.next) assert.equal(ZONES[z.next].prev, id);
-    if (z.prev) assert.equal(ZONES[z.prev].next, id);
+    for (const [side, to] of Object.entries(z.links)) assert.equal(ZONES[to].links[opposite[side]], id, `${id} → ${to}`);
+    if (!z.safe) assert.ok(z.links[z.entry], `${id}의 입구`);
+    if (z.needs) assert.ok(BOSSES[z.needs] && ZONES[z.needs].boss);
+    assert.equal(!!z.boss, !!BOSSES[id]);
+    assert.equal(route('town', id)[0], 'town', `마을에서 ${id}까지 길이 있어야 함`);
     for (const sp of [...(z.spawns ?? []), ...(z.mutant ? [z.mutant] : [])]) assert.ok(SPECIES[sp], sp);
   }
   assert.ok(!RECIPES.some((r) => [r.main, r.sub, r.result].some((id) => SPECIES[id].mutant)));
@@ -162,4 +166,32 @@ test('쓰러진 동료는 봉인되어 파티에서 빠지고, 경험치는 남�
   assert.equal(c.hp, 0);
   assert.equal(w.allies.length, 0);
   assert.equal(s.party.length, 0);
+});
+
+test('길 찾기는 가장 짧은 길을 주고, 퀘스트가 가리키는 지역은 실제로 있다', () => {
+  assert.deepEqual(route('town', 'maple'), ['town', 'meadow', 'beach', 'forest', 'maple']);
+  assert.deepEqual(route('swamp', 'desert'), ['swamp', 'sky', 'volcano', 'snow', 'cave', 'desert']);
+  assert.deepEqual(route('cave', 'cave'), ['cave']);
+  for (const q of QUESTS) if (q.zone) assert.ok(ZONES[q.zone], q.id);
+  assert.equal(new Set(QUESTS.map((q) => q.id)).size, QUESTS.length);
+});
+
+test('어느 문으로 들어가도 문 안쪽에 서고, 문에 닿으면 이웃 지역으로 간다', () => {
+  const s = R.newState();
+  s.counters.bosses = { volcano: 1, ruins: 1, starsea: 1 };
+  const events = [];
+  const w = new World(s, (type, d) => events.push([type, d]));
+  for (const id of ZONE_ORDER) for (const to of Object.values(ZONES[id].links)) {
+    w.enterZone(id, to);
+    const gate = w.portals.find((p) => p.to === to), h = w.hero;
+    assert.ok(Math.hypot(h.x - gate.x, h.y - gate.y) > 42, `${id}에 들어서자마자 되돌아가면 안 됨`);
+    assert.ok(h.x > 24 && h.x < w.zone.w - 24 && h.y > 50 && h.y < w.zone.h - 20);
+    assert.ok(!w.blocked(h.x, h.y, h.r * 0.6));
+    w.mobs = [];
+    events.length = 0;
+    Object.assign(h, { x: gate.x, y: gate.y });
+    w.update(0.016);
+    assert.ok(events.some(([type, d]) => type === 'portal' && d.to === to), `${id} → ${to}`);
+    assert.ok(Math.hypot(h.x - gate.x, h.y - gate.y) > 42);
+  }
 });

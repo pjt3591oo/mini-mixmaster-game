@@ -1,11 +1,6 @@
 // 특산종·전설종·최종 보스의 전용 그림. 좌표계는 art.js와 같습니다(발밑이 원점, 오른쪽을 봄).
-import { INK, shade, shape, oval, poly, curve, eyes, cheeks, mouth, feet, star } from './art-kit.js';
+import { INK, shade, shape, oval, poly, curve, eyes, cheeks, mouth, feet, star, line } from './art-kit.js';
 
-// 외곽선이 있는 굵은 선
-const line = (ctx, color, width, draw) => {
-  ctx.beginPath(); draw(ctx); ctx.strokeStyle = INK; ctx.lineWidth = width + 4.5; ctx.stroke();
-  ctx.beginPath(); draw(ctx); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
-};
 const gear = (ctx, x, y, r, teeth, rot, color) => {
   shape(ctx, color, (g) => {
     for (let i = 0; i < teeth * 4; i++) {
