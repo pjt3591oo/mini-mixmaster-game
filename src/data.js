@@ -142,7 +142,7 @@ for (const [main, sub, result] of [
 // at: 세계 지도 위의 위치(%). needs: 먼저 쓰러뜨려야 하는 보스의 지역.
 export const ZONES = {
   town: {
-    name: '몽글마을', desc: '믹스 장인과 잡화상이 있는 안전한 마을', w: 1200, h: 860, theme: 'town', safe: true, seed: 11, at: [7, 70],
+    name: '몽글마을', desc: '믹스 장인과 잡화상이 있는 안전한 마을', w: 1200, h: 860, theme: 'town', safe: true, seed: 11, at: [7, 74],
     links: { east: 'meadow' },
     npcs: [
       { id: 'mixer', name: '믹스 장인 보글', x: 410, y: 300 },
@@ -151,13 +151,13 @@ export const ZONES = {
     ],
   },
   meadow: {
-    name: '새싹초원', desc: '여덟 계열의 새끼 몬스터가 모두 사는 첫 사냥터', w: 1800, h: 1200, theme: 'meadow', seed: 23, at: [20, 70],
+    name: '새싹초원', desc: '여덟 계열의 새끼 몬스터가 모두 사는 첫 사냥터', w: 1800, h: 1200, theme: 'meadow', seed: 23, at: [20, 60],
     links: { west: 'town', east: 'beach' }, entry: 'west', mutant: 'mu_meadow',
     count: 18, aggro: 0, levels: [1, 4],
     spawns: ['beast1', 'bird1', 'bug1', 'plant1', 'mystic1', 'demon1', 'dragon1', 'metal1'],
   },
   beach: {
-    name: '조개해변', desc: '바닷바람이 부는 느긋한 모래밭', w: 1900, h: 1200, theme: 'beach', seed: 29, at: [33, 78],
+    name: '조개해변', desc: '바닷바람이 부는 느긋한 모래밭', w: 1900, h: 1200, theme: 'beach', seed: 29, at: [33, 76],
     links: { west: 'meadow', east: 'forest' }, entry: 'west', mutant: 'mu_beach',
     count: 18, aggro: 0, levels: [4, 7], spawns: ['crab', 'seal', 'penguin', 'jelly'],
   },

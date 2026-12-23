@@ -95,6 +95,7 @@ export class UI {
   }
 
   toast(msg, species) {
+    for (const old of [...$('toasts').children]) if (old.textContent === msg) old.remove(); // 같은 알림은 겹쳐 쌓지 않습니다.
     const el = document.createElement('div');
     el.className = 'toast';
     if (species) { const img = new Image(); img.src = portrait(species); img.alt = ''; el.append(img); }
