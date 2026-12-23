@@ -244,6 +244,7 @@ export const QUESTS = [
   { id: 'maple', title: '가을 나들이', text: '버섯숲 남쪽 단풍계곡에서 몬스터 처치', goal: 8, count: kills('maple'), gold: 250, zone: 'maple' },
   { id: 'collect', title: '수집가의 길', text: '서로 다른 몬스터 모으기', goal: 10, count: dexCount, gold: 300 },
   { id: 'tier3', title: '더 강한 조합', text: '3단계 몬스터 얻기', goal: 1, count: reached(3), gold: 400 },
+  { id: 'cave', title: '빛나는 길', text: '수정동굴에서 몬스터 처치', goal: 8, count: kills('cave'), gold: 450, zone: 'cave' },
   { id: 'snow', title: '하얀 발자국', text: '눈꽃설원에서 몬스터 처치', goal: 10, count: kills('snow'), gold: 500, zone: 'snow' },
   { id: 'desert', title: '별을 밟는 길', text: '수정동굴 북쪽 별모래사막에서 몬스터 처치', goal: 10, count: kills('desert'), gold: 550, zone: 'desert' },
   { id: 'volcano', title: '뜨거운 땅', text: '잿불화산에서 몬스터 처치', goal: 10, count: kills('volcano'), gold: 600, zone: 'volcano' },

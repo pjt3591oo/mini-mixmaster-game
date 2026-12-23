@@ -1,5 +1,6 @@
 // 밸런스 확인용 봇: 게임을 화면 없이 처음부터 보스까지 플레이하고 걸린 시간을 출력합니다.
 // 실행: npm run balance   (시드를 바꾸려면 node test/bot.mjs 5)
+// 퀘스트를 순서대로 따라가게 하려면: node test/bot.mjs 5 quest
 import { SPECIES, ZONES, ZONE_ORDER, QUESTS, PARTY_MAX, RECIPES } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { World, seeded } from '../src/world.js';
@@ -7,10 +8,10 @@ import { World, seeded } from '../src/world.js';
 const POWER = (c) => SPECIES[c.species].tier * 12 + c.level;
 const NEED = { meadow: 1, beach: 4, forest: 6, maple: 8, cave: 11, snow: 13, desert: 15, volcano: 17, sky: 21, swamp: 24, ruins: 26, starsea: 31 };
 
-function play(seed, limitMin = 180) {
+function play(seed, byQuest = false, limitMin = 180) {
   const rng = seeded(seed);
   const s = R.newState();
-  const log = [];
+  const log = [], quests = [];
   const stat = { downs: 0, sealed: 0, mixOk: 0, mixFail: 0 };
   let t = 0;
   const bossAt = { volcano: 21, ruins: 30, starsea: 36 };
@@ -47,7 +48,9 @@ function play(seed, limitMin = 180) {
     for (const g of ['weapon', 'armor']) if (h[g] < R.GEAR_MAX && h.gold >= R.gearCost(h[g])) { h.gold -= R.gearCost(h[g]); h[g]++; }
     w.syncParty(); w.refreshStats(); w.hero.hp = w.hero.stats.maxHp;
     const avg = s.hero.level;
-    const goal = ZONE_ORDER.filter((z) => NEED[z] && avg >= NEED[z] && !w.locked(z)).pop();
+    const best = ZONE_ORDER.filter((z) => NEED[z] && avg >= NEED[z] && !w.locked(z)).pop();
+    // 퀘스트 지역의 최저 레벨보다 2 넘게 낮으면 먼저 알맞은 곳에서 키웁니다.
+    const want = byQuest && R.currentQuest(s)?.zone, goal = want && NEED[want] && avg >= NEED[want] - 2 && !w.locked(want) ? want : best;
     w.enterZone(goal);
     if (!log.some((l) => l.zone === goal)) log.push({ zone: goal, min: +(t / 60).toFixed(1), hero: s.hero.level, party: s.party.map((u) => { const c = R.getCore(s, u); return `${SPECIES[c.species].name}${c.level}`; }).join(' ') });
   };
@@ -58,7 +61,7 @@ function play(seed, limitMin = 180) {
     const dt = 1 / 30;
     t += dt; since += dt;
     const h = w.hero;
-    R.claimQuests(s, rng);
+    for (const q of R.claimQuests(s, rng)) quests.push(`${q.title} ${(t / 60).toFixed(0)}분 Lv${s.hero.level}`);
     while (s.hero.points > 0) { s.hero.stats[['str', 'str', 'agi', 'acc', 'luk'][s.hero.points % 5]]++; s.hero.points--; w.refreshStats(); }
     if (w.zoneId === 'town') { since = 0; town(); }
     if (since > 200) { since = 0; t += 20; town(); } // 귀환·정비에 20초
@@ -77,12 +80,14 @@ function play(seed, limitMin = 180) {
     if (slam) Object.assign(input, { x: h.x - slam.x || 1, y: h.y - slam.y });
     w.update(dt, input);
   }
-  return { seed, minutes: +(t / 60).toFixed(1), clear: !!s.counters.bosses.starsea, slainAt, hero: s.hero.level, quest: `${Object.keys(s.quests).length}/${QUESTS.length}`, dex: Object.keys(s.dex.got).length, ...stat, log };
+  return { seed, minutes: +(t / 60).toFixed(1), clear: !!s.counters.bosses.starsea, slainAt, hero: s.hero.level, quest: `${Object.keys(s.quests).length}/${QUESTS.length}`, dex: Object.keys(s.dex.got).length, ...stat, log, quests };
 }
 
+const byQuest = process.argv[3] === 'quest';
 const seeds = process.argv[2] ? [Number(process.argv[2])] : [1, 2, 3, 4, 5];
 for (const seed of seeds) {
-  const { log, ...r } = play(seed);
+  const { log, quests, ...r } = play(seed, byQuest);
   console.log(JSON.stringify(r));
   for (const l of log) console.log(`   ${String(l.min).padStart(5)}분  ${ZONES[l.zone].name}  주인공 Lv${l.hero}  [${l.party}]`);
+  if (byQuest) console.log(`   퀘스트: ${quests.join(' > ')}`);
 }

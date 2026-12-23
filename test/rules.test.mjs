@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECIES, RECIPES, ZONES, ZONE_ORDER, BOSSES, QUESTS, FAMILY_ORDER, strongAgainst, route } from '../src/data.js';
+import { SPECIES, RECIPES, ZONES, ZONE_ORDER, BOSSES, BOSS_GAP, QUESTS, FAMILY_ORDER, strongAgainst, route } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { World } from '../src/world.js';
 
@@ -193,5 +193,31 @@ test('어느 문으로 들어가도 문 안쪽에 서고, 문에 닿으면 이�
     w.update(0.016);
     assert.ok(events.some(([type, d]) => type === 'portal' && d.to === to), `${id} → ${to}`);
     assert.ok(Math.hypot(h.x - gate.x, h.y - gate.y) > 42);
+  }
+});
+
+test('모든 사냥터에 퀘스트가 있고, 믹스 결과는 재료보다 정확히 한 단계 높다', () => {
+  for (const id of ZONE_ORDER) assert.ok(QUESTS.some((q) => q.zone === id), `${id}에 퀘스트가 없음`);
+  for (const r of RECIPES) assert.equal(SPECIES[r.result].tier, 1 + Math.max(SPECIES[r.main].tier, SPECIES[r.sub].tier), R.recipeKey(r));
+});
+
+test('어느 지역이든 문에서 다른 문이나 보스까지 걸어서 갈 수 있다', () => {
+  const s = R.newState();
+  s.counters.bosses = { volcano: 1, ruins: 1, starsea: 1 };
+  let left = null;
+  const w = new World(s, (type, d) => { if (type === 'portal') left = d.to; });
+  for (const [id, z] of Object.entries(ZONES)) for (const from of Object.values(z.links)) {
+    w.enterZone(id, from);
+    const goals = w.portals.filter((p) => p.to !== from).map((p) => [p.to, p.x, p.y]);
+    if (z.boss) goals.push([null, z.w - BOSS_GAP - 90, z.h / 2]);
+    for (const [to, x, y] of goals) {
+      w.enterZone(id, from);
+      w.mobs = [];
+      w.walkTo(x, y);
+      left = null;
+      for (let t = 0; t < 40 && w.hero.dest && !left; t += 1 / 30) w.update(1 / 30);
+      if (to) assert.equal(left, to, `${id}: ${from} → ${to}`);
+      else assert.ok(Math.hypot(w.hero.x - x, w.hero.y - y) < 30, `${id}: ${from} → 보스`);
+    }
   }
 });
