@@ -1,0 +1,12 @@
+{
+  "name": "monggle-mix",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "몬스터를 모으고 섞어 키우는 브라우저 미니 RPG",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "balance": "node test/bot.mjs"
+  }
+}

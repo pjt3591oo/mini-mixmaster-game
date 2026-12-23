@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>몽글믹스</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='%238b68cf' stroke='%2333283a' stroke-width='3'/><circle cx='12' cy='12' r='3.5' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <section id="hero-card" class="card" aria-label="주인공 상태"></section>
+  <section id="party" aria-label="출전 동료"></section>
+  <section id="quest" class="card" aria-label="퀘스트"></section>
+  <div id="zone-name" aria-live="polite"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <button id="prompt" class="btn accent" data-act="interact" hidden></button>
+  <nav id="skills" aria-label="기술"></nav>
+  <nav id="menu" aria-label="메뉴"></nav>
+</div>
+
+<div id="overlay" hidden><div id="panel" role="dialog" tabindex="-1"></div></div>
+
+<main id="title">
+  <div class="title-box">
+    <p id="title-cast" aria-hidden="true"></p>
+    <h1>몽글믹스</h1>
+    <p>몬스터의 코어를 모으고, 섞고, 함께 싸우세요.</p>
+    <div id="title-actions"></div>
+    <dl class="keys">
+      <div><dt>이동</dt><dd>클릭 또는 WASD</dd></div>
+      <div><dt>공격</dt><dd>몬스터 클릭 또는 스페이스</dd></div>
+      <div><dt>구르기</dt><dd>우클릭 또는 V</dd></div>
+      <div><dt>대화</dt><dd>클릭 또는 F</dd></div>
+    </dl>
+  </div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
