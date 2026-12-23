@@ -237,3 +237,31 @@ test('지도에서 문이나 마을 사람 근처를 누르면 그곳으로 맞�
   w.travel(200, 200);
   assert.equal(w.hero.dest, null);
 });
+
+test('저장 데이터의 어떤 값이 깨져도 읽을 수 있고 나머지 진행은 남는다', () => {
+  const s = R.newState();
+  for (const id of ['beast1', 'owl', 'moth']) R.makeCore(s, id);
+  R.toggleParty(s, s.cores[0].uid);
+  Object.assign(s.hero, { level: 20, gold: 777, weapon: 5 });
+  s.counters.kills = { meadow: 9 };
+  s.counters.bosses = { volcano: 1 };
+  s.quests = { hunt: true };
+  const raw = JSON.stringify(s), paths = [];
+  (function walk(o, path) { for (const k of Object.keys(o)) { paths.push([...path, k]); if (o[k] && typeof o[k] === 'object') walk(o[k], [...path, k]); } })(s, []);
+  for (const path of paths) for (const broken of [null, -1, 'x', {}, [], 1e9]) {
+    const copy = JSON.parse(raw), where = `${path.join('.')} = ${JSON.stringify(broken)}`;
+    path.slice(0, -1).reduce((o, k) => o[k], copy)[path.at(-1)] = broken;
+    const back = R.reviveState(copy);
+    if (['version', 'hero', 'cores'].includes(path[0]) && path.length === 1) continue; // 뼈대가 없으면 버려도 됩니다.
+    assert.ok(back, where);
+    if (path[0] !== 'cores') assert.equal(back.cores.length, 3, where);
+    if (path[0] !== 'hero') assert.equal(back.hero.gold, 777, where);
+    const w = new World(back, () => {}, () => 0.5);
+    w.enterZone('meadow');
+    for (let i = 0; i < 20; i++) w.update(1 / 30, { x: 1, y: 0, attack: true });
+    R.claimQuests(back);
+    assert.ok([back.hero.hp, back.hero.gold, w.hero.stats.atk, w.hero.x].every(Number.isFinite), where);
+    assert.equal(new Set(back.cores.map((c) => c.uid)).size, back.cores.length, where);
+    assert.ok(back.cores.every((c) => c.uid < back.nextUid), where);
+  }
+});

@@ -1,5 +1,5 @@
 // 순수 규칙: 능력치, 전투, 성장, 믹스. 화면이나 브라우저에 의존하지 않습니다.
-import { SPECIES, RECIPES, PREFIXES, LEVEL_SPAN, PARTY_MAX, BAG_MAX, QUESTS, strongAgainst } from './data.js';
+import { SPECIES, ZONES, RECIPES, PREFIXES, LEVEL_SPAN, PARTY_MAX, BAG_MAX, QUESTS, strongAgainst } from './data.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const pick = (list, rng = Math.random) => list[Math.floor(rng() * list.length)];
@@ -219,14 +219,45 @@ function migrate(raw) {
   };
 }
 
-/** 저장 데이터가 지금 버전과 맞는지 확인하고, 어긋난 참조는 정리합니다. */
+const num = (v, fallback, lo = 0, hi = 1e12) => (Number.isFinite(v) ? clamp(v, lo, hi) : fallback);
+const whole = (...a) => Math.floor(num(...a));
+const dict = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const tally = (v) => Object.fromEntries(Object.entries(dict(v)).map(([k, n]) => [k, whole(n, 0)]));
+const list = (v) => (Array.isArray(v) ? v : []);
+
+/** 저장 데이터를 읽습니다. 깨진 값은 그 값만 기본값으로 되돌리고 나머지 진행은 살립니다. */
 export function reviveState(raw) {
   raw = migrate(raw);
-  if (!raw || raw.version !== 2 || !raw.hero || !Array.isArray(raw.cores)) return null;
-  const s = { ...newState(), ...raw };
-  s.cores = s.cores.filter((c) => SPECIES[c.species] && PREFIXES[c.prefix] && Number.isFinite(c.level));
-  s.party = s.party.filter((uid) => (getCore(s, uid)?.hp ?? 0) > 0).slice(0, PARTY_MAX);
-  if (!(s.hero.hp > 0)) s.hero.hp = heroStats(s.hero).maxHp;
+  if (!raw || raw.version !== 2 || !raw.hero || typeof raw.hero !== 'object' || !Array.isArray(raw.cores)) return null;
+  const fresh = newState(), s = { ...fresh, ...raw }, h = raw.hero, stats = dict(h.stats);
+  s.hero = {
+    ...fresh.hero, ...h,
+    level: whole(h.level, 1, 1, 99), exp: num(h.exp, 0), points: whole(h.points, 0), hp: num(h.hp, 0), gold: whole(h.gold, 0), potions: whole(h.potions, 0),
+    weapon: whole(h.weapon, 0, 0, GEAR_MAX), armor: whole(h.armor, 0, 0, GEAR_MAX),
+    stats: Object.fromEntries(Object.entries(fresh.hero.stats).map(([k, v]) => [k, whole(stats[k], v, 1)])),
+  };
+  const uids = new Set();
+  s.cores = raw.cores.filter((c) => {
+    if (!c || !SPECIES[c.species] || !PREFIXES[c.prefix] || !Number.isFinite(c.level) || !Number.isInteger(c.uid) || uids.has(c.uid)) return false;
+    uids.add(c.uid);
+    return true;
+  }).map((c) => {
+    const core = { ...c, level: whole(c.level, 1, 1, maxLevel(c)), exp: num(c.exp, 0) };
+    core.hp = num(c.hp, 0, 0, coreStats(core).maxHp);
+    return core;
+  });
+  s.nextUid = Math.max(whole(raw.nextUid, 1, 1), 1, ...[...uids].map((u) => u + 1));
+  s.party = [...new Set(list(raw.party))].filter((uid) => (getCore(s, uid)?.hp ?? 0) > 0).slice(0, PARTY_MAX);
+  const dex = dict(raw.dex), counters = dict(raw.counters);
+  s.dex = { seen: { ...dict(dex.seen) }, got: { ...dict(dex.got) } };
+  for (const c of s.cores) s.dex.seen[c.species] = s.dex.got[c.species] = true;
+  s.known = { ...dict(raw.known) };
+  s.quests = { ...dict(raw.quests) };
+  s.attempts = tally(raw.attempts);
+  s.counters = { ...counters, kills: tally(counters.kills), bosses: tally(counters.bosses), cores: whole(counters.cores, 0), mixes: whole(counters.mixes, 0) };
+  s.visited = [...new Set(['town', ...list(raw.visited).filter((id) => ZONES[id])])];
+  const maxHp = heroStats(s.hero).maxHp;
+  s.hero.hp = s.hero.hp > 0 ? Math.min(s.hero.hp, maxHp) : maxHp;
   return s;
 }
 

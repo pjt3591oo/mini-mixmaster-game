@@ -10,8 +10,20 @@ import { play, unlock, setMuted } from './sfx.js';
 const KEY = 'monggle-mix';
 const $ = (id) => document.getElementById(id);
 
+// 브라우저가 저장을 막아 두었거나 공간이 없어도 게임은 돌아가야 합니다.
+const store = {
+  get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { /* 저장하지 못해도 계속 */ } },
+  remove(key) { try { localStorage.removeItem(key); } catch { /* 위와 같음 */ } },
+};
+
 function load() {
-  try { return reviveState(JSON.parse(localStorage.getItem(KEY))); } catch { return null; }
+  const raw = store.get(KEY);
+  if (!raw) return null;
+  let state = null;
+  try { state = reviveState(JSON.parse(raw)); } catch { /* 아래에서 보관 */ }
+  if (!state) store.set(`${KEY}:broken`, raw); // 읽지 못한 저장은 새 게임이 덮어쓰기 전에 따로 남겨 둡니다.
+  return state;
 }
 
 const saved = load();
@@ -22,10 +34,10 @@ const game = {
   running: false,
   stop: 0, // 타격 순간 화면이 멈칫하는 시간
   slow: 0, // 느린 화면으로 보여 주는 시간
-  muted: localStorage.getItem(`${KEY}:muted`) === '1',
-  save() { if (this.running) try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch { /* 저장 공간이 없으면 건너뜀 */ } },
-  toggleSound() { this.muted = !this.muted; setMuted(this.muted); localStorage.setItem(`${KEY}:muted`, this.muted ? '1' : '0'); },
-  reset() { this.running = false; localStorage.removeItem(KEY); location.reload(); },
+  muted: store.get(`${KEY}:muted`) === '1',
+  save() { if (this.running) store.set(KEY, JSON.stringify(this.state)); },
+  toggleSound() { this.muted = !this.muted; setMuted(this.muted); store.set(`${KEY}:muted`, this.muted ? '1' : '0'); },
+  reset() { this.running = false; store.remove(KEY); location.reload(); },
   home() {
     if (this.world.zoneId === 'town' || this.world.hero.down) return;
     if (this.world.mobs.some((m) => m.target)) return ui.toast('싸우는 중에는 귀환할 수 없어요.');
@@ -96,8 +108,24 @@ ui = new UI(game);
 // ---------- 시작 화면 ----------
 $('title-cast').innerHTML = ['bug1', 'dragon2', 'beast1', 'mystic3'].map((id) => `<img src="${portrait(id)}" alt="">`).join('');
 $('title-actions').innerHTML = `<button class="btn accent" id="start">${saved ? `이어하기 (Lv${saved.hero.level})` : '모험 시작'}</button>`;
-$('start').addEventListener('click', () => {
+// 같은 게임을 두 탭에서 열면 서로의 저장을 덮어씁니다. 나중에 시작한 탭만 이어가고 먼저 있던 탭은 저장한 뒤 멈춥니다.
+const TAB = `${KEY}:tab`;
+addEventListener('storage', (e) => {
+  if (e.key !== TAB || !game.running) return;
+  game.save();
+  game.running = false;
+  ui.close();
+  $('title').hidden = false;
+  $('title-actions').innerHTML = '<p>다른 탭에서 이어서 하고 있어요.</p><button class="btn accent" id="here">여기서 이어하기</button>';
+  $('here').addEventListener('click', () => location.reload());
+});
+$('start').addEventListener('click', async () => {
+  $('start').disabled = true;
   unlock();
+  store.set(TAB, String(Date.now() + Math.random()));
+  await new Promise((done) => setTimeout(done, 150)); // 먼저 열려 있던 탭이 저장할 시간
+  const latest = load();
+  if (latest) { game.state = latest; game.world = new World(latest, onEvent); }
   $('title').hidden = true;
   $('hud').hidden = false;
   game.running = true;

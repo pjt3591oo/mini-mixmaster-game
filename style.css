@@ -138,7 +138,7 @@ button.core:hover:not(:disabled) { border-color: var(--accent); }
 .title-box { text-align: center; background: var(--paper); border: 3px solid var(--ink); border-radius: 24px; padding: 20px 34px 26px; width: min(520px, 100%); }
 #title-cast { display: flex; justify-content: center; } #title-cast img { width: 23%; max-width: 104px; margin: 0 -3px; }
 h1 { font-size: 50px; line-height: 1.15; font-weight: 900; color: var(--accent); letter-spacing: -2px; }
-#title-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 18px 0; } #title-actions .btn { padding: 11px 24px; font-size: 16px; }
+#title-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 18px 0; } #title-actions p { width: 100%; margin: 0; text-align: center; } #title-actions .btn { padding: 11px 24px; font-size: 16px; }
 .keys { display: grid; gap: 2px; font-size: 13px; width: max-content; max-width: 100%; margin: 0 auto; text-align: left; }
 .keys div { display: flex; gap: 12px; } .keys dt { color: var(--soft); width: 34px; }
 
