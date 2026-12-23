@@ -193,8 +193,8 @@ export function drawHero(ctx, { t = 0, face = 1, moving = false, swing = 0, down
   ctx.save();
   ctx.translate(8, -14);
   ctx.rotate(spin > 0 ? 1.5 : swing > 0 ? swingAngle(1 - swing, combo) : 0.35 + breath * 0.05);
-  const len = 22 + weapon * 1.5;
-  shape(ctx, weapon >= 6 ? '#ffd166' : weapon >= 3 ? '#a8e0f2' : '#dfe6ea', poly(-3, -6, -3.5, -len, 0, -len - 6, 3.5, -len, 3, -6));
+  const len = 22 + Math.min(8, weapon) * 1.5;
+  shape(ctx, weapon >= 10 ? '#c9a4ff' : weapon >= 6 ? '#ffd166' : weapon >= 3 ? '#a8e0f2' : '#dfe6ea', poly(-3, -6, -3.5, -len, 0, -len - 6, 3.5, -len, 3, -6));
   shape(ctx, '#7a5236', (g) => g.roundRect(-6, -7, 12, 4, 2));
   shape(ctx, '#ffd9b8', oval(0, -1, 4, 4), 1.8);
   ctx.restore();

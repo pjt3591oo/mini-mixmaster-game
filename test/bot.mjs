@@ -15,9 +15,14 @@ function play(seed, byQuest = false, limitMin = 180) {
   const stat = { downs: 0, sealed: 0, mixOk: 0, mixFail: 0 };
   let t = 0;
   const bossAt = { volcano: 21, ruins: 30, starsea: 36 };
-  const slainAt = {};
+  const slainAt = {}, downsAt = {}, spent = {};
   const w = new World(s, (type, d) => {
-    if (type === 'down') { stat.downs++; if (w.mobs.some((m) => m.boss && m.target)) bossAt[w.zoneId] = s.hero.level + 1; }
+    if (type === 'down') {
+      const boss = w.mobs.some((m) => m.boss && m.target), key = w.zoneId + (boss ? ':보스' : '');
+      stat.downs++;
+      downsAt[key] = (downsAt[key] ?? 0) + 1;
+      if (boss) bossAt[w.zoneId] = s.hero.level + 1;
+    }
     if (type === 'boss' && d.first) slainAt[d.zone] = `${(t / 60).toFixed(1)}분(Lv${s.hero.level})`;
     if (type === 'sealed') stat.sealed++;
     if (type === 'portal') w.enterZone(d.to, w.zoneId);
@@ -60,6 +65,7 @@ function play(seed, byQuest = false, limitMin = 180) {
   while (t < limitMin * 60 && !s.counters.bosses.starsea) {
     const dt = 1 / 30;
     t += dt; since += dt;
+    spent[w.zoneId] = (spent[w.zoneId] ?? 0) + dt / 60;
     const h = w.hero;
     for (const q of R.claimQuests(s, rng)) quests.push(`${q.title} ${(t / 60).toFixed(0)}분 Lv${s.hero.level}`);
     while (s.hero.points > 0) { s.hero.stats[['str', 'str', 'agi', 'acc', 'luk'][s.hero.points % 5]]++; s.hero.points--; w.refreshStats(); }
@@ -80,14 +86,15 @@ function play(seed, byQuest = false, limitMin = 180) {
     if (slam) Object.assign(input, { x: h.x - slam.x || 1, y: h.y - slam.y });
     w.update(dt, input);
   }
-  return { seed, minutes: +(t / 60).toFixed(1), clear: !!s.counters.bosses.starsea, slainAt, hero: s.hero.level, quest: `${Object.keys(s.quests).length}/${QUESTS.length}`, dex: Object.keys(s.dex.got).length, ...stat, log, quests };
+  return { seed, minutes: +(t / 60).toFixed(1), clear: !!s.counters.bosses.starsea, slainAt, hero: s.hero.level, quest: `${Object.keys(s.quests).length}/${QUESTS.length}`, dex: Object.keys(s.dex.got).length, ...stat, downsAt, spent, log, quests };
 }
 
 const byQuest = process.argv[3] === 'quest';
 const seeds = process.argv[2] ? [Number(process.argv[2])] : [1, 2, 3, 4, 5];
 for (const seed of seeds) {
-  const { log, quests, ...r } = play(seed, byQuest);
+  const { log, quests, spent, ...r } = play(seed, byQuest);
   console.log(JSON.stringify(r));
   for (const l of log) console.log(`   ${String(l.min).padStart(5)}분  ${ZONES[l.zone].name}  주인공 Lv${l.hero}  [${l.party}]`);
+  console.log(`   지역별 분: ${Object.entries(spent).map(([z, m]) => `${ZONES[z].name} ${m.toFixed(1)}`).join(', ')}`);
   if (byQuest) console.log(`   퀘스트: ${quests.join(' > ')}`);
 }

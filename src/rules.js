@@ -133,7 +133,7 @@ export function toggleParty(state, uid) {
 export const releaseValue = (core) => 5 + core.level * 4 * SPECIES[core.species].tier;
 export const reviveCost = (core) => 10 + core.level * 5;
 export const gearCost = (level) => Math.round(120 * 1.7 ** level);
-export const GEAR_MAX = 8;
+export const GEAR_MAX = 12;
 export const POTION_COST = 25;
 
 export const captureChance = (tier, luk) => clamp({ 1: 0.38, 2: 0.26, 3: 0.17, 4: 0.12, 5: 0.09 }[tier] + luk * 0.002, 0, 0.6);

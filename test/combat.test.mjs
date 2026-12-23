@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPECIES } from '../src/data.js';
+import { SPECIES, ZONES, ZONE_ORDER } from '../src/data.js';
 import * as R from '../src/rules.js';
-import { World } from '../src/world.js';
+import { World, seeded } from '../src/world.js';
 
 /** 주인공 오른쪽에 튼튼한 적 하나만 있는 초원 */
 function arena(gap = 40) {
@@ -108,4 +108,33 @@ test('싸우는 중에 동료를 쉬게 하면 적은 주인공을 노리고, �
   run(w, 2);
   assert.equal(m.target, h);
   assert.equal(core.hp, hp);
+});
+
+test('모든 지역에서 마구 조작해도 위치와 체력이 깨지지 않는다', () => {
+  const rng = seeded(77), any = (n) => Math.floor(rng() * n);
+  for (const id of ZONE_ORDER) {
+    const level = ZONES[id].levels?.[1] ?? 5, s = R.newState();
+    Object.assign(s.hero, { level, potions: 50, stats: { str: 6 + level, agi: 6 + level, acc: 6 + level, luk: 6 + level } });
+    s.counters.bosses = { volcano: 1, ruins: 1 };
+    const pool = Object.keys(SPECIES).filter((k) => SPECIES[k].base <= level + 5);
+    for (let i = 0; i < 8; i++) R.makeCore(s, pool[any(pool.length)], rng);
+    const w = new World(s, (type, d) => { if (type === 'portal') w.enterZone(d.to, w.zoneId); }, rng);
+    w.enterZone(id);
+    let input;
+    for (let f = 0; f < 60 * 25; f++) {
+      if (f % 40 === 0) input = { x: any(3) - 1, y: any(3) - 1, attack: rng() < 0.7 };
+      const r = rng();
+      if (r < 0.01) w.useSkill(['roll', 'spin', 'cheer', 'potion'][any(4)]);
+      else if (r < 0.015) w.clickAt(rng() * w.zone.w, rng() * w.zone.h);
+      else if (r < 0.018) w.travel(rng() * w.zone.w, rng() * w.zone.h);
+      else if (r < 0.021) { R.toggleParty(s, s.cores[any(s.cores.length)].uid); w.syncParty(); }
+      w.update(1 / 60, input);
+      for (const u of [...w.team, ...w.mobs]) {
+        const who = `${w.zoneId} ${u.sp?.id ?? 'hero'}`;
+        assert.ok(Number.isFinite(u.x + u.y + u.hp), who);
+        assert.ok(u.x > -60 && u.y > -60 && u.x < w.zone.w + 60 && u.y < w.zone.h + 60, who);
+        assert.ok(u.hp <= u.stats.maxHp + 1, who);
+      }
+    }
+  }
 });
